@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>A/B Test Calculator</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: #0f0f13;
+      color: #e2e2e8;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 48px 16px;
+    }
+
+    h1 {
+      font-size: 1.6rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      margin-bottom: 4px;
+      color: #fff;
+    }
+
+    .subtitle {
+      color: #777;
+      font-size: 0.875rem;
+      margin-bottom: 40px;
+    }
+
+    .card {
+      background: #18181f;
+      border: 1px solid #2a2a35;
+      border-radius: 16px;
+      padding: 28px 32px;
+      width: 100%;
+      max-width: 560px;
+      margin-bottom: 20px;
+    }
+
+    .variants {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+
+    .variant-block {
+      background: #1e1e28;
+      border: 1px solid #2a2a35;
+      border-radius: 12px;
+      padding: 20px;
+    }
+
+    .variant-block.control { border-top: 3px solid #4f8ef7; }
+    .variant-block.treatment { border-top: 3px solid #9f6ef7; }
+
+    .variant-label {
+      font-size: 0.7rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      margin-bottom: 14px;
+    }
+    .control .variant-label { color: #4f8ef7; }
+    .treatment .variant-label { color: #9f6ef7; }
+
+    label {
+      display: block;
+      font-size: 0.75rem;
+      color: #888;
+      margin-bottom: 5px;
+      margin-top: 12px;
+    }
+    label:first-of-type { margin-top: 0; }
+
+    input[type="number"] {
+      width: 100%;
+      background: #12121a;
+      border: 1px solid #333340;
+      border-radius: 8px;
+      color: #e2e2e8;
+      font-size: 1rem;
+      padding: 8px 12px;
+      outline: none;
+      transition: border-color 0.15s;
+    }
+    input[type="number"]:focus { border-color: #555568; }
+    input[type="number"]::-webkit-inner-spin-button { opacity: 0.3; }
+
+    .config-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 0;
+    }
+    .config-row label {
+      margin: 0;
+      white-space: nowrap;
+    }
+    .config-row select {
+      background: #12121a;
+      border: 1px solid #333340;
+      border-radius: 8px;
+      color: #e2e2e8;
+      font-size: 0.875rem;
+      padding: 7px 10px;
+      outline: none;
+      cursor: pointer;
+    }
+
+    /* Results */
+    #results {
+      display: none;
+      width: 100%;
+      max-width: 560px;
+    }
+
+    .result-card {
+      background: #18181f;
+      border: 1px solid #2a2a35;
+      border-radius: 16px;
+      padding: 28px 32px;
+      margin-bottom: 16px;
+    }
+
+    .verdict {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 24px;
+    }
+
+    .verdict-dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+    .verdict-dot.significant { background: #34d399; box-shadow: 0 0 8px #34d39966; }
+    .verdict-dot.borderline  { background: #fbbf24; box-shadow: 0 0 8px #fbbf2466; }
+    .verdict-dot.not-sig     { background: #f87171; box-shadow: 0 0 8px #f8717166; }
+
+    .verdict-text { font-size: 1.1rem; font-weight: 700; color: #fff; }
+    .verdict-sub  { font-size: 0.8rem; color: #777; margin-top: 2px; }
+
+    .metrics {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 14px;
+      margin-bottom: 24px;
+    }
+
+    .metric {
+      background: #1e1e28;
+      border-radius: 10px;
+      padding: 14px;
+      text-align: center;
+    }
+    .metric-val {
+      font-size: 1.25rem;
+      font-weight: 700;
+      color: #fff;
+      margin-bottom: 3px;
+    }
+    .metric-lbl { font-size: 0.7rem; color: #666; text-transform: uppercase; letter-spacing: 0.05em; }
+
+    .lift-bar-wrap {
+      margin-bottom: 8px;
+    }
+    .lift-bar-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.75rem;
+      color: #888;
+      margin-bottom: 6px;
+    }
+    .lift-bar-track {
+      height: 8px;
+      background: #2a2a35;
+      border-radius: 99px;
+      overflow: hidden;
+    }
+    .lift-bar-fill {
+      height: 100%;
+      border-radius: 99px;
+      transition: width 0.4s cubic-bezier(.4,0,.2,1);
+    }
+    .lift-bar-fill.pos { background: linear-gradient(90deg, #4f8ef7, #34d399); }
+    .lift-bar-fill.neg { background: linear-gradient(90deg, #f87171, #fb923c); float: right; }
+
+    .ci-section { margin-top: 16px; }
+    .ci-title { font-size: 0.75rem; color: #666; margin-bottom: 8px; text-transform: uppercase; letter-spacing: 0.05em; }
+    .ci-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 0.8rem;
+      color: #aaa;
+      margin-bottom: 4px;
+    }
+    .ci-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+
+    .note {
+      font-size: 0.72rem;
+      color: #555;
+      line-height: 1.6;
+      border-top: 1px solid #2a2a35;
+      padding-top: 16px;
+      margin-top: 20px;
+    }
+  </style>
+</head>
+<body>
+
+<h1>A/B Test Calculator</h1>
+<p class="subtitle">Statistical significance for conversion rate experiments</p>
+
+<div class="card">
+  <div class="variants">
+    <div class="variant-block control">
+      <div class="variant-label">Control (A)</div>
+      <label>Visitors</label>
+      <input type="number" id="a-visitors" placeholder="10000" min="1" />
+      <label>Conversions</label>
+      <input type="number" id="a-conv" placeholder="320" min="0" />
+    </div>
+    <div class="variant-block treatment">
+      <div class="variant-label">Variant (B)</div>
+      <label>Visitors</label>
+      <input type="number" id="b-visitors" placeholder="10000" min="1" />
+      <label>Conversions</label>
+      <input type="number" id="b-conv" placeholder="370" min="0" />
+    </div>
+  </div>
+
+  <div class="config-row">
+    <label for="confidence">Confidence threshold</label>
+    <select id="confidence">
+      <option value="0.90">90%</option>
+      <option value="0.95" selected>95%</option>
+      <option value="0.99">99%</option>
+    </select>
+    <label for="tails" style="margin-left:8px;">Tails</label>
+    <select id="tails">
+      <option value="2" selected>Two-tailed</option>
+      <option value="1">One-tailed</option>
+    </select>
+  </div>
+</div>
+
+<div id="results">
+  <div class="result-card">
+    <div class="verdict">
+      <div class="verdict-dot" id="verdict-dot"></div>
+      <div>
+        <div class="verdict-text" id="verdict-text"></div>
+        <div class="verdict-sub" id="verdict-sub"></div>
+      </div>
+    </div>
+
+    <div class="metrics">
+      <div class="metric">
+        <div class="metric-val" id="m-pval">—</div>
+        <div class="metric-lbl">p-value</div>
+      </div>
+      <div class="metric">
+        <div class="metric-val" id="m-power">—</div>
+        <div class="metric-lbl">Confidence</div>
+      </div>
+      <div class="metric">
+        <div class="metric-val" id="m-lift">—</div>
+        <div class="metric-lbl">Relative lift</div>
+      </div>
+    </div>
+
+    <div class="lift-bar-wrap">
+      <div class="lift-bar-label">
+        <span>Control <span id="bar-a-rate"></span></span>
+        <span>Variant <span id="bar-b-rate"></span></span>
+      </div>
+      <div class="lift-bar-track">
+        <div class="lift-bar-fill" id="lift-bar"></div>
+      </div>
+    </div>
+
+    <div class="ci-section">
+      <div class="ci-title">95% Confidence Intervals</div>
+      <div class="ci-row">
+        <div class="ci-dot" style="background:#4f8ef7"></div>
+        <span>Control: <span id="ci-a"></span></span>
+      </div>
+      <div class="ci-row">
+        <div class="ci-dot" style="background:#9f6ef7"></div>
+        <span>Variant: <span id="ci-b"></span></span>
+      </div>
+    </div>
+
+    <div class="note" id="note-text"></div>
+  </div>
+</div>
+
+<script>
+  const ids = ['a-visitors','a-conv','b-visitors','b-conv','confidence','tails'];
+  ids.forEach(id => document.getElementById(id).addEventListener('input', compute));
+
+  // Abramowitz & Stegun approximation for normal CDF
+  function normalCDF(z) {
+    const t = 1 / (1 + 0.2316419 * Math.abs(z));
+    const d = 0.3989422820 * Math.exp(-z * z / 2);
+    const p = d * t * (0.3193815 + t * (-0.3565638 + t * (1.7814779 + t * (-1.8212560 + t * 1.3302744))));
+    return z >= 0 ? 1 - p : p;
+  }
+
+  function wilsonCI(k, n, z = 1.96) {
+    if (n === 0) return [0, 0];
+    const p = k / n;
+    const center = (p + z * z / (2 * n)) / (1 + z * z / n);
+    const margin = (z / (1 + z * z / n)) * Math.sqrt(p * (1 - p) / n + z * z / (4 * n * n));
+    return [Math.max(0, center - margin), Math.min(1, center + margin)];
+  }
+
+  function fmt(v) { return (v * 100).toFixed(2) + '%'; }
+
+  function compute() {
+    const aV = +document.getElementById('a-visitors').value;
+    const aC = +document.getElementById('a-conv').value;
+    const bV = +document.getElementById('b-visitors').value;
+    const bC = +document.getElementById('b-conv').value;
+    const alpha = 1 - +document.getElementById('confidence').value;
+    const tails = +document.getElementById('tails').value;
+
+    if (!aV || !bV || aV < 1 || bV < 1 || aC < 0 || bC < 0 || aC > aV || bC > bV) {
+      document.getElementById('results').style.display = 'none';
+      return;
+    }
+
+    const pA = aC / aV;
+    const pB = bC / bV;
+    const pPool = (aC + bC) / (aV + bV);
+
+    const se = Math.sqrt(pPool * (1 - pPool) * (1 / aV + 1 / bV));
+    const z = se === 0 ? 0 : (pB - pA) / se;
+    const pVal = tails === 2
+      ? 2 * (1 - normalCDF(Math.abs(z)))
+      : 1 - normalCDF(z);
+
+    const confidence = 1 - pVal;
+    const lift = pA === 0 ? 0 : (pB - pA) / pA;
+
+    const ciA = wilsonCI(aC, aV);
+    const ciB = wilsonCI(bC, bV);
+
+    // Render
+    const res = document.getElementById('results');
+    res.style.display = 'block';
+
+    const threshold = 1 - alpha;
+    const dot   = document.getElementById('verdict-dot');
+    const vText = document.getElementById('verdict-text');
+    const vSub  = document.getElementById('verdict-sub');
+
+    if (confidence >= threshold) {
+      dot.className   = 'verdict-dot significant';
+      vText.textContent = lift >= 0 ? '✓ Significant improvement' : '✗ Significant regression';
+      vSub.textContent  = `Variant ${lift >= 0 ? 'beats' : 'underperforms'} control at ${(threshold*100).toFixed(0)}% confidence`;
+    } else if (confidence >= threshold - 0.05) {
+      dot.className   = 'verdict-dot borderline';
+      vText.textContent = 'Borderline — keep running';
+      vSub.textContent  = `${fmt(1-confidence)} away from ${(threshold*100).toFixed(0)}% confidence threshold`;
+    } else {
+      dot.className   = 'verdict-dot not-sig';
+      vText.textContent = 'Not significant yet';
+      vSub.textContent  = 'Insufficient evidence to declare a winner';
+    }
+
+    document.getElementById('m-pval').textContent   = pVal < 0.001 ? '<0.001' : pVal.toFixed(3);
+    document.getElementById('m-power').textContent  = fmt(confidence);
+    document.getElementById('m-lift').textContent   = (lift >= 0 ? '+' : '') + fmt(lift);
+
+    document.getElementById('bar-a-rate').textContent = fmt(pA);
+    document.getElementById('bar-b-rate').textContent = fmt(pB);
+
+    const bar = document.getElementById('lift-bar');
+    const maxRate = Math.max(pA, pB) || 1;
+    if (pB >= pA) {
+      bar.className = 'lift-bar-fill pos';
+      bar.style.width = fmt(pB / maxRate * 100).replace('%','') + '%';
+      bar.style.float = 'none';
+    } else {
+      bar.className = 'lift-bar-fill neg';
+      bar.style.width = fmt((pA - pB) / maxRate * 100).replace('%','') + '%';
+    }
+
+    document.getElementById('ci-a').textContent = `${fmt(ciA[0])} – ${fmt(ciA[1])}`;
+    document.getElementById('ci-b').textContent = `${fmt(ciB[0])} – ${fmt(ciB[1])}`;
+
+    const minSampleNeeded = Math.ceil((2 * Math.pow(1.96 + 0.84, 2) * pPool * (1 - pPool)) / Math.pow(Math.abs(pB - pA) || 0.001, 2));
+    const totalSeen = aV + bV;
+    document.getElementById('note-text').textContent =
+      `Two-proportion z-test · Wilson CIs · ${(tails === 2 ? 'Two' : 'One')}-tailed · ` +
+      `Total ${totalSeen.toLocaleString()} visitors observed. ` +
+      (confidence < threshold
+        ? `At this observed difference, you'd need ~${minSampleNeeded.toLocaleString()} per variant for 80% power.`
+        : `Result is statistically significant — safe to call the test.`);
+  }
+
+  // Kick off with example data
+  document.getElementById('a-visitors').value = 12400;
+  document.getElementById('a-conv').value     = 396;
+  document.getElementById('b-visitors').value = 12400;
+  document.getElementById('b-conv').value     = 458;
+  compute();
+</script>
+</body>
+</html>
